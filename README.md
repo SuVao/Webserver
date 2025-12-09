@@ -14,12 +14,12 @@ O Webserv é um servidor HTTP que:
 
 Aqui está uma visão conceitual, sem código, de como o projeto normalmente se organiza:
 
-Webserv/
+Webserv
 ├── config/
 │   ├── config_parser.cpp/.hpp   → Lê e interpreta o ficheiro .conf
 │   └── server_config.cpp/.hpp   → Estrutura de configuração (portas, roots, etc.)
-│x
-├── core/
+│
+├── core
 │   ├── main.cpp                 → Inicia o servidor, faz parsing da config
 │   ├── server.cpp/.hpp          → Classe principal do servidor
 │   ├── socket.cpp/.hpp          → Criação e gestão de sockets

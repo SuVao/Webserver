@@ -10,7 +10,7 @@
 #include <poll.h>
 #include <fcntl.h>
 
-#define PORT 8080
+/*#define PORT 8080
 
 // Função auxiliar para meter fd como non-blocking
 void setNonBlocking(int fd) {
@@ -113,4 +113,9 @@ int main() {
 
     close(server_fd);
     return 0;
-}
+}*/
+
+/* int main(int ac, char **av)
+{
+
+} */

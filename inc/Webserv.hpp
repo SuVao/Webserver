@@ -11,7 +11,7 @@ private:
     std::vector<Server>       _servers;
 
 public:
-    Webserv(char **av);
+    Webserv(char *av);
     void init();
     void run();
 };

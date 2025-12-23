@@ -3,6 +3,7 @@
 
 #include <iostream>
 #include <vector>
+#include <fstream>
 
 struct Location {
     std::string                 path;
@@ -29,6 +30,7 @@ private:
     std::vector<ServerConfig> _servers;
 
 public:
-    void parse(const std::string &path);
+	Config(char *av);
+ //   void parse(const std::string &path);
     const std::vector<ServerConfig>& getServers() const;
 };

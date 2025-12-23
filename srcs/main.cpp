@@ -1,14 +1,24 @@
 
-#include <iostream>
-#include <vector>
-#include <cstring>
-#include <cstdio>
-#include <cstdlib>
-#include <unistd.h>
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <poll.h>
-#include <fcntl.h>
+#include "Webserv.hpp"
+
+int main(int ac, char **av)
+{
+    try
+    {
+        if (ac != 2)
+            throw std::runtime_error("Usage: ./webserv <config_file>");
+
+        Webserv server(av[1]);
+		std::cout << "saiu\n";
+        //server.run();
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << e.what() << std::endl;
+        return 1;
+    }
+}
+
 
 /*#define PORT 8080
 
@@ -114,8 +124,3 @@ int main() {
     close(server_fd);
     return 0;
 }*/
-
-/* int main(int ac, char **av)
-{
-
-} */

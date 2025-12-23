@@ -4,6 +4,17 @@
 #include "Config.hpp"
 #include <map>
 #include "Client.hpp"
+#include <iostream>
+#include <vector>
+#include <cstring>
+#include <cstdio>
+#include <cstdlib>
+#include <unistd.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <fcntl.h>
+#include <ostream>
 
 class Server {
 private:

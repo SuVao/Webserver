@@ -4,6 +4,9 @@
 #include <iostream>
 #include <vector>
 #include <fstream>
+#include <string>
+#include <sstream>
+
 
 struct Location {
     std::string                 path;
@@ -32,5 +35,7 @@ private:
 public:
 	Config(char *av);
  //   void parse(const std::string &path);
+void parseLine(const std::string &line, ServerConfig &server);
+
     const std::vector<ServerConfig>& getServers() const;
 };

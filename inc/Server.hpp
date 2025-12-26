@@ -23,7 +23,7 @@ private:
     std::map<int, Client>       _clients;
 
 public:
-    Server(const ServerConfig &config);
+    Server(const ServerConfig &config, int socket);
     int  getFd() const;
 
     void acceptClient();

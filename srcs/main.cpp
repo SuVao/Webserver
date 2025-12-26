@@ -10,7 +10,7 @@ int main(int ac, char **av)
 
         Webserv server(av[1]);
 		std::cout << "saiu\n";
-        //server.run();
+        server.run();
     }
     catch (const std::exception& e)
     {

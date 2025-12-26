@@ -7,10 +7,6 @@
 //	
 //}
 
-const std::vector<ServerConfig>& Config::getServers() const
-{
-	return _servers;
-}
 
 int toInt(const std::string& s)
 {
@@ -74,4 +70,11 @@ Config::Config(char *av)
 	}
 	std::cout << server.host << " | " << server.index << " | " << server.port << " | " << server.root << '\n';
 	_servers.push_back(server);
+}
+
+const ServerConfig& Config::getServers(int index) const
+{
+	if (index < 0)
+		throw std::runtime_error("Bad index servers\n");
+	return _servers[index];
 }

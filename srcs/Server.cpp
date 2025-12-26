@@ -1,9 +1,8 @@
 
 #include "Server.hpp"
 
-Server::Server(const ServerConfig& config) : _config(config)
+Server::Server(const ServerConfig& config, int socket) : _fd(socket), _config(config)
 {
-	//_fd = 0;
 }
 int Server::getFd() const 
 {

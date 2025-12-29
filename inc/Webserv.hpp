@@ -16,5 +16,4 @@ public:
 	int createSocket(const ServerConfig &cfg);
     void init();
     void run();
-	void setFd(int socket);
 };

@@ -34,29 +34,30 @@ void Webserv::init()
 
 void Webserv::run()
 {
-	int server_fd = createSocket(_config.getServers(0));
-	if (server_fd < 0)
-		throw std::runtime_error("socket error");
+	Server main(_config.getServers(0), createSocket(_config.getServers(0)));
 
-	if (listen(server_fd, SOMAXCONN) < 0)
-		throw std::runtime_error("listen failed");
+	if (listen(main.getFd(), SOMAXCONN) < 0)
+		throw std::runtime_error("listen failed"); 
 
 	std::cout << "Server listening on port "
 			  << _config.getServers(0).port << std::endl;
 
 	while (true)
 	{
-		int client_fd = accept(server_fd, NULL, NULL);
-		if (client_fd < 0)
+		int client_fd = accept(main.getFd(), NULL, NULL);
+		if (client_fd < 0) 
 		{
 			std::perror("accept");
+			std::cerr << "aqui\n";
 			continue;
 		}
 
 		char buffer[4096];
 		std::memset(buffer, 0, sizeof(buffer));
 
+
 		ssize_t bytes = recv(client_fd, buffer, sizeof(buffer) - 1, 0);
+		Request mainRequest(buffer);
 		if (bytes > 0)
 		{
 			std::cout << "REQUEST RECEBIDA:\n";

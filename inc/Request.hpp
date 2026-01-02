@@ -5,18 +5,7 @@
 #include <map>
 #include <sys/types.h>
 #include <string>
-
-struct httpRequest
-{
-	enum options
-	{
-		POST,
-		GET,
-		DELETE,
-		UNKNOW
-	};
-};
-
+#include <sstream>
 
 
 class Request {
@@ -24,6 +13,7 @@ private:
 	std::string							_method;
 	std::string							_path;
 	std::string							_version;
+	std::string							raw_headers;
 	std::map<std::string, std::string> 	_headers;
 	std::string							_body;
 	std::string							buffer;

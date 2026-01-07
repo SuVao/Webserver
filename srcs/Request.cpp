@@ -21,6 +21,17 @@ const std::string& Request::getPath() const
 	return _path;
 }
 
+bool Request::isValid() const
+{
+	if (_method != "GET" && _method != "POST" && _method != "DELETE")
+		return false;
+	if (_version != "HTTP/1.1")
+		return false;
+	if (_headers.find("Host") == _headers.end())
+		return false;
+	return true;
+}
+
 void Request::parse(const std::string& raw)
 {
 	size_t pos = raw.find("\r\n");
@@ -35,6 +46,8 @@ void Request::parse(const std::string& raw)
 	_path = request_line.substr(pos1 + 1, pos2 - pos1 - 1);
 	_version = request_line.substr(pos2 + 1);
 
+	if (!isValid())
+		return ;
 	size_t headers_start = pos + 2;
 	size_t headers_end = raw.find("\r\n\r\n");
 

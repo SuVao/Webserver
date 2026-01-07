@@ -48,7 +48,6 @@ void Webserv::run()
 		if (client_fd < 0) 
 		{
 			std::perror("accept");
-			std::cerr << "aqui\n";
 			continue;
 		}
 

@@ -1,0 +1,7 @@
+obj/main.o: srcs/main.cpp inc/Webserv.hpp inc/Server.hpp inc/Config.hpp \
+ inc/Client.hpp inc/Request.hpp
+inc/Webserv.hpp:
+inc/Server.hpp:
+inc/Config.hpp:
+inc/Client.hpp:
+inc/Request.hpp:

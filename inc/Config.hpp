@@ -9,7 +9,8 @@
 #include <arpa/inet.h>
 
 
-struct Location {
+struct Location 
+{
 	std::string					path;
 	std::vector<std::string>	methods;
 	std::string					root;
@@ -20,7 +21,8 @@ struct Location {
 };
 
 
-struct ServerConfig {
+struct ServerConfig 
+{
 	int						port;
 	std::string				host;
 	std::string				root;
@@ -29,7 +31,8 @@ struct ServerConfig {
 };
 
 
-class Config {
+class Config 
+{
 private:
 	std::vector<ServerConfig> _servers;
 

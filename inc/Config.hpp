@@ -31,12 +31,12 @@ struct ServerConfig {
 
 class Config {
 private:
-    std::vector<ServerConfig> _servers;
+	std::vector<ServerConfig> _servers;
 
 public:
 	Config(char *av);
  //   void parse(const std::string &path);
 void parseLine(const std::string &line, ServerConfig &server);
 
-    const ServerConfig& getServers(int index) const;
+	const ServerConfig& getServers(int index) const;
 };

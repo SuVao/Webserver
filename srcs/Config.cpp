@@ -1,80 +1,109 @@
-
 #include "Config.hpp"
+#include <algorithm>
 
-//void Config::parse(const std::string& path)
-//{
-//	// av[1]
-//	
-//}
-
-
-int toInt(const std::string& s)
+int toInt(const std::string& s) 
 {
-	int result = 0;
-	for (size_t i = 0; i < s.size(); i++)
-	{
-		if (s[i] < '0' || s[i] > '9')
-			break;
-		result = result * 10 + (s[i] - '0');
-	}
-	return result;
+	std::istringstream iss(s);
+	int res;
+	iss >> res;
+	return res;
 }
 
-static std::string trim(const std::string &str)
+static std::string trim(const std::string &str) 
 {
-	size_t start = str.find_first_not_of(" \t");
-	size_t end = str.find_last_not_of(" \t;");
-	if (start == std::string::npos)
+	size_t start = str.find_first_not_of(" \t\r\n");
+	size_t end = str.find_last_not_of(" \t\r\n;{}");
+	if (start == std::string::npos) 
 		return "";
 	return str.substr(start, end - start + 1);
 }
 
-
-void Config::parseLine(const std::string &line, ServerConfig &server)
+std::vector<std::string> splitMethods(const std::string& s)
 {
-	std::istringstream iss(line);
-	std::string key;
-	std::string value;
-
-	iss >> key;
-	std::getline(iss, value);
-	value = trim(value);
-
-	if (key == "listen")
-		server.port = toInt(value);
-	else if (key == "host")
-		server.host = value;
-	else if (key == "root")
-		server.root = value;
-	else if (key == "index")
-		server.index = value;
+	std::vector<std::string> methods;
+	std::istringstream iss(s);
+	std::string m;
+	while (iss >> m) methods.push_back(m);
+		return methods;
 }
-
 
 Config::Config(char *av)
 {
 	std::ifstream file(av);
-	if (!file)
-		throw std::runtime_error("Error opening config file");
+
+	if (!file.is_open())
+		throw std::runtime_error("Failed to ope ther");
 
 	std::string line;
-	ServerConfig server;
-
-	while (std::getline(file, line))
+	ServerConfig* currentServer = NULL;
+	Location* currentLoc = NULL;
+	bool inLocation = false;	
+	
+	while (std::getline(file, line)) 
 	{
-		line = trim(line);
-		if (line.empty() || line[0] == '#')
+		std::string trimmed = trim(line);
+		if (trimmed.empty() || trimmed[0] == '#') 
 			continue;
+		if (trimmed == "server") 
+		{
+			_servers.push_back(ServerConfig());
+			currentServer = &_servers.back();
+			currentServer->port = 80; 
+			continue;
+		}	
+		if (!currentServer) continue;	
+		if (line.find("location") != std::string::npos)
+		{
+			Location loc;
+			std::istringstream iss(trimmed);
+			std::string cmd, path;
+			iss >> cmd >> path;
+			loc.path = path;
 
-		parseLine(line, server);
+			currentServer->locations.push_back(loc);
+			currentLoc = &currentServer->locations.back();
+			inLocation = true;
+			continue;
+		}	
+		if (trimmed == "}") 
+		{
+			inLocation = false;
+			currentLoc = NULL;
+			continue;
+		}	
+		std::istringstream iss(trimmed);
+		std::string key, value;
+		iss >> key;
+		std::getline(iss, value);
+		value = trim(value);	
+		if (inLocation && currentLoc) 
+		{
+			if (key == "root")
+				currentLoc->root = value;
+			else if (key == "index")
+				currentLoc->index = value;
+			else if (key == "methods")
+				currentLoc->methods = splitMethods(value);
+			else if (key == "cgi_pass")
+				currentLoc->cgi_pass = value;
+		}
+		else 
+		{
+			if (key == "listen") 
+				currentServer->port = toInt(value);
+			else if (key == "host")
+				currentServer->host = value;
+			else if (key == "root") 
+				currentServer->root = value;
+			else if (key == "index")
+				currentServer->index = value;
+		}
 	}
-	std::cout << server.host << " | " << server.index << " | " << server.port << " | " << server.root << '\n';
-	_servers.push_back(server);
 }
 
-const ServerConfig& Config::getServers(int index) const
+const ServerConfig& Config::getServers(int index) const 
 {
-	if (index < 0)
-		throw std::runtime_error("Bad index servers\n");
+	if (index < 0 || static_cast<size_t>(index) >= _servers.size())
+		throw std::runtime_error("Index de servidor inválido");
 	return _servers[index];
 }

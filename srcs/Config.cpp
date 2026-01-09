@@ -51,7 +51,8 @@ Config::Config(char *av)
 			currentServer->port = 80; 
 			continue;
 		}	
-		if (!currentServer) continue;	
+		if (!currentServer)
+			continue;
 		if (line.find("location") != std::string::npos)
 		{
 			Location loc;
@@ -99,6 +100,12 @@ Config::Config(char *av)
 				currentServer->index = value;
 		}
 	}
+	// debbugging line
+	//std::cout << currentServer->locations[0].cgi_pass << " | " <<  \
+	//			currentServer->locations[0].upload_dir << " | " << \
+	//			 currentServer->locations[0].root << " | " <<  currentServer->locations[0].path << \
+	//			 " | " <<  currentServer->locations[0].methods[0] << '\n';
+
 }
 
 const ServerConfig& Config::getServers(int index) const 

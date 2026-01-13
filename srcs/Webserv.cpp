@@ -31,38 +31,68 @@ void Webserv::init()
 
 }
 
-
 void Webserv::run()
 {
 	Server main(_config.getServers(0), createSocket(_config.getServers(0)));
-
 	if (listen(main.getFd(), SOMAXCONN) < 0)
-		throw std::runtime_error("listen failed"); 
+	throw std::runtime_error("listen failed");
+	
+	fd_set master_fds, read_fds;
+	FD_ZERO(&master_fds);
+	FD_SET(main.getFd(), &master_fds);
 
-	std::cout << "Server listening on port "
-			  << _config.getServers(0).port << std::endl;
-
+	int max_fd = main.getFd();
+	std::cout << "Server listening on port " << _config.getServers(0).port << std::endl;	
 	while (true)
 	{
-		int client_fd = accept(main.getFd(), NULL, NULL);
-		if (client_fd < 0) 
+		read_fds = master_fds;
+		if (select(max_fd + 1, &read_fds, NULL, NULL, NULL) < 0) 
 		{
-			std::perror("accept");
+			std::perror("select");
 			continue;
-		}
-
-		char buffer[4096];
-		std::memset(buffer, 0, sizeof(buffer));
-
-
-		ssize_t bytes = recv(client_fd, buffer, sizeof(buffer) - 1, 0);
-		Request mainRequest(buffer);
-		if (bytes > 0)
+		}	
+		for (int i = 0; i <= max_fd; i++)
 		{
-			std::cout << "REQUEST RECEBIDA:\n";
-			std::cout << buffer << std::endl;
-		}
+			if (FD_ISSET(i, &read_fds))
+			{
+				if (i == main.getFd())
+				{
+					int client_fd = accept(main.getFd(), NULL, NULL);
+					if (client_fd >= 0) 
+					{
+						FD_SET(client_fd, &master_fds);
+						if (client_fd > max_fd) max_fd = client_fd;
+						std::cout << "Novo cliente conectado: " << client_fd << std::endl;
+					}
+				}
+				else
+				{
+					char buffer[4096];
+					std::memset(buffer, 0, sizeof(buffer));
 
-		close(client_fd);
+					ssize_t bytes = recv(i, buffer, sizeof(buffer) - 1, 0);	
+					if (bytes > 0) 
+					{
+						Request mainRequest(buffer);
+
+						std::cout << mainRequest.getMethod() << " | " << mainRequest.getPath() << '\n';
+						
+						std::string response = "HTTP/1.1 200 OK\r\n"
+											   "Content-Length: 13\r\n"
+											   "Content-Type: text/plain\r\n"
+											   "Connection: close\r\n"
+											   "\r\n"
+											   "Hello World!";
+						send(i, response.c_str(), response.length(), 0);
+
+						close(i);
+						FD_CLR(i, &master_fds);
+					}
+				}
+			}
+		}
 	}
 }
+
+
+

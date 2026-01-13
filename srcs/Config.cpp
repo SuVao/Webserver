@@ -101,9 +101,9 @@ Config::Config(char *av)
 		}
 	}
 	// debbugging line
-	//std::cout << currentServer->locations[0].cgi_pass << " | " <<  \
-	//			currentServer->locations[0].upload_dir << " | " << \
-	//			 currentServer->locations[0].root << " | " <<  currentServer->locations[0].path << \
+	//std::cout << currentServer->locations[0].cgi_pass << " | " <<  
+	//			currentServer->locations[0].upload_dir << " | " << 
+	//			 currentServer->locations[0].root << " | " <<  currentServer->locations[0].path << 
 	//			 " | " <<  currentServer->locations[0].methods[0] << '\n';
 
 }

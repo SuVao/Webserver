@@ -22,5 +22,6 @@ public:
 	const std::string& getMethod() const;
 	const std::string& getPath() const;
 	const std::string& getBuffer() const;
+	const std::string& getBody() const;
 	bool isValid() const;
 };

@@ -31,13 +31,14 @@ void Webserv::init()
 
 }
 
+
 void Webserv::run()
 {
 	Server main(_config.getServers(0), createSocket(_config.getServers(0)));
 	if (listen(main.getFd(), SOMAXCONN) < 0)
 	throw std::runtime_error("listen failed");
 	
-	fd_set master_fds, read_fds;
+	fd_set master_fds, read_fds, write_fds;
 	FD_ZERO(&master_fds);
 	FD_SET(main.getFd(), &master_fds);
 
@@ -46,6 +47,7 @@ void Webserv::run()
 	while (true)
 	{
 		read_fds = master_fds;
+		write_fds  = master_fds;
 		if (select(max_fd + 1, &read_fds, NULL, NULL, NULL) < 0) 
 		{
 			std::perror("select");
@@ -75,8 +77,13 @@ void Webserv::run()
 					{
 						Request mainRequest(buffer);
 
+						//if (mainRequest.)
+						///* if (mainRequest.getMethod() == "POST")
+						//{
+						//	CGI _cgi();
+						//} */
 						std::cout << mainRequest.getMethod() << " | " << mainRequest.getPath() << '\n';
-						
+
 						std::string response = "HTTP/1.1 200 OK\r\n"
 											   "Content-Length: 13\r\n"
 											   "Content-Type: text/plain\r\n"
@@ -94,5 +101,29 @@ void Webserv::run()
 	}
 }
 
+/* void Webserv::handleRequest(int client_fd, Request &req)
+{
+	std::string path = req.getPath();
 
-
+	// Verifica se a rota ou extensão está configurada como CGI
+	if (isCgiRequest(path)) 
+	{
+		CGI cgi(path, getInterpreter(path));
+	
+		if (req.getMethod() == "POST")
+		{
+			// Prepara pipes para enviar o body
+			cgi.start(req); 
+		}
+		else
+		{
+			// Apenas executa e colhe o resultado
+			cgi.start(req);
+		}
+	} 
+	else 
+	{
+		// Trata como ficheiro estático (index.html, etc)
+		serveStaticFile(client_fd, path);
+	}
+} */

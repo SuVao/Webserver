@@ -38,8 +38,8 @@ private:
 
 public:
 	Config(char *av);
- //   void parse(const std::string &path);
-void parseLine(const std::string &line, ServerConfig &server);
+	void parseLine(const std::string &line, ServerConfig &server);
+	Location* findLocation(ServerConfig& server, std::string requestPath);
 
 	const ServerConfig& getServers(int index) const;
 };

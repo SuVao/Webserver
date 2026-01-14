@@ -100,12 +100,25 @@ Config::Config(char *av)
 				currentServer->index = value;
 		}
 	}
-	// debbugging line
-	//std::cout << currentServer->locations[0].cgi_pass << " | " <<  
-	//			currentServer->locations[0].upload_dir << " | " << 
-	//			 currentServer->locations[0].root << " | " <<  currentServer->locations[0].path << 
-	//			 " | " <<  currentServer->locations[0].methods[0] << '\n';
+}
 
+Location* findLocation(ServerConfig& server, std::string requestPath)
+{
+	Location* bestMatch = NULL;
+
+	for (size_t i = 0; i < server.locations.size(); ++i)
+	{
+		// Verifica se o path da requisição começa com o path da location
+		// Ex: request "/cgi-bin/test.py" começa com location "/cgi-bin"
+		if (requestPath.find(server.locations[i].path) == 0) 
+		{
+			// Guardamos a que tiver o path mais longo (match mais específico)
+			if (!bestMatch || server.locations[i].path.length() > bestMatch->path.length()) 
+				bestMatch = &server.locations[i];
+			
+		}
+	}
+	return bestMatch;
 }
 
 const ServerConfig& Config::getServers(int index) const 

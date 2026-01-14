@@ -21,6 +21,11 @@ const std::string& Request::getPath() const
 	return _path;
 }
 
+const std::string& Request::getBody() const
+{
+	return _body;
+}
+
 bool Request::isValid() const
 {
 	if (_method != "GET" && _method != "POST" && _method != "DELETE")

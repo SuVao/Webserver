@@ -1,21 +1,21 @@
 # Webserver 🌐
 
-Um servidor HTTP desenvolvido em C++, focado no processamento de requisições, suporte a CGI e gerenciamento de conexões.
+A high-performance HTTP server developed in C++, focused on request processing, CGI support, and efficient connection management.
 
-## 🏗️ Fluxo de Funcionamento
+## 🏗️ Connection Lifecycle
 
-Abaixo está o ciclo de vida de uma requisição dentro do servidor:
+The diagram below illustrates how a request is handled from the initial connection to the final response:
 
 ```text
       ┌─────────────┐
       │   ACCEPT    │
-      │  (novo fd)  │
+      │  (new fd)   │
       └──────┬──────┘
              │
              ▼
       ┌─────────────┐   recv()    ┌─────────────┐
       │   READING   │────────────▶│   PARSING   │
-      │   REQUEST   │(dados chegam)│   REQUEST   │
+      │   REQUEST   │ (data in)   │   REQUEST   │
       └─────────────┘             └──────┬──────┘
              ▲                           │
              │                           ▼

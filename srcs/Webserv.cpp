@@ -1,6 +1,8 @@
 
 #include "Webserv.hpp"
 
+int stop_g = 1;
+
 Webserv::Webserv(char *av) : _config(av), stop(true)
 {
 
@@ -31,25 +33,48 @@ void Webserv::init()
 
 }
 
+void Webserv::cleanUp()
+{
+
+}
+
+static void handling(int sig)
+{
+	(void)sig;
+	stop_g = 0;
+}
+
+bool Webserv::getStop() const
+{
+	return stop;
+}
+
+void Webserv::setStop(bool status) 
+{
+	stop = status;	
+}
 
 void Webserv::run()
 {
 	Server main(_config.getServers(0), createSocket(_config.getServers(0)));
 	if (listen(main.getFd(), SOMAXCONN) < 0)
-	throw std::runtime_error("listen failed");
+		throw std::runtime_error("listen failed");
 	
 	fd_set master_fds, read_fds, write_fds;
 	FD_ZERO(&master_fds);
 	FD_SET(main.getFd(), &master_fds);
 
+	signal(SIGINT, handling);
 	int max_fd = main.getFd();
 	std::cout << "Server listening on port " << _config.getServers(0).port << std::endl;	
-	while (true)
+	while (getStop())
 	{
 		read_fds = master_fds;
 		write_fds  = master_fds;
 		if (select(max_fd + 1, &read_fds, NULL, NULL, NULL) < 0) 
 		{
+			if (stop_g == 0)
+				break;
 			std::perror("select");
 			continue;
 		}	
@@ -85,7 +110,7 @@ void Webserv::run()
 						std::cout << mainRequest.getMethod() << " | " << mainRequest.getPath() << '\n';
 
 						std::string response = "HTTP/1.1 200 OK\r\n"
-											   "Content-Length: 13\r\n"
+											   "Content-Length: \r\n"
 											   "Content-Type: text/plain\r\n"
 											   "Connection: close\r\n"
 											   "\r\n"
@@ -98,6 +123,11 @@ void Webserv::run()
 				}
 			}
 		}
+	}
+	for (int i = 0; i < FD_SETSIZE; ++i) 
+	{
+		if (FD_ISSET(i, &master_fds))
+    		close(i);
 	}
 }
 

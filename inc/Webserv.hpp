@@ -4,6 +4,7 @@
 #include "Server.hpp"
 #include "CGI.hpp"
 #include "Config.hpp"
+#include <csignal>
 
 class Webserv {
 private:
@@ -17,4 +18,8 @@ public:
 	void init();
 	void run();
 	void handleRequest(int client_fd, Request& req);
+	bool getStop() const;
+	void setStop(bool status) ;
+	//void handling(int sig);
+	void cleanUp();
 };

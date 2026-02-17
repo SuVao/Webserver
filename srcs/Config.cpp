@@ -8,12 +8,12 @@
  * @param s String contendo o número.
  * @return O valor inteiro convertido.
  */
-int toInt(const std::string& s) 
+static int toInt(const std::string& s) 
 {
-    std::istringstream iss(s);
-    int res;
-    iss >> res;
-    return res;
+	std::istringstream iss(s);
+	int res;
+	iss >> res;
+	return res;
 }
 
 /**
@@ -24,26 +24,26 @@ int toInt(const std::string& s)
  */
 static std::string trim(const std::string &str) 
 {
-    size_t start = str.find_first_not_of(" \t\r\n");
-    size_t end = str.find_last_not_of(" \t\r\n;{}");
-    
-    if (start == std::string::npos) 
-        return "";
-    return str.substr(start, end - start + 1);
+	size_t start = str.find_first_not_of(" \t\r\n");
+	size_t end = str.find_last_not_of(" \t\r\n;{}");
+	
+	if (start == std::string::npos) 
+		return "";
+	return str.substr(start, end - start + 1);
 }
 
 /**
  * @brief Divide uma string de métodos HTTP (ex: "GET POST") num vetor.
  * @param s String com os métodos separados por espaços.
  */
-std::vector<std::string> splitMethods(const std::string& s)
+static std::vector<std::string> splitMethods(const std::string& s)
 {
-    std::vector<std::string> methods;
-    std::istringstream iss(s);
-    std::string m;
-    while (iss >> m) 
-        methods.push_back(m);
-    return methods;
+	std::vector<std::string> methods;
+	std::istringstream iss(s);
+	std::string m;
+	while (iss >> m) 
+		methods.push_back(m);
+	return methods;
 }
 
 /**
@@ -52,127 +52,189 @@ std::vector<std::string> splitMethods(const std::string& s)
  */
 Config::Config(char *av)
 {
-    std::ifstream file(av);
+	std::ifstream file(av);
+	if (!file.is_open())
+		throw std::runtime_error("Erro: Não foi possível abrir o arquivo de configuração.");
 
-    if (!file.is_open())
-        throw std::runtime_error("Erro: Não foi possível abrir o arquivo de configuração.");
+	std::string line;
+	ServerConfig* currentServer = NULL;
+	Location* currentLoc = NULL;
+	bool inLocation = false;
+	bool inServer = false;
 
-    std::string line;
-    ServerConfig* currentServer = NULL; // Ponteiro para o servidor sendo editado
-    Location* currentLoc = NULL;        // Ponteiro para a localização sendo editada
-    bool inLocation = false;            // Flag de contexto
-    
-    while (std::getline(file, line)) 
-    {
-        std::string trimmed = trim(line);
-        
-        // Ignora linhas vazias ou comentários
-        if (trimmed.empty() || trimmed[0] == '#') 
-            continue;
+	while (std::getline(file, line))
+	{
+		std::string trimmed = trim(line);
 
-        // Início de um bloco de servidor
-        if (trimmed == "server") 
-        {
-            _servers.push_back(ServerConfig());
-            currentServer = &_servers.back();
-            currentServer->port = 80; // Default port
-            continue;
-        }   
+		if (trimmed.empty() || trimmed[0] == '#')
+			continue;
 
-        if (!currentServer)
-            continue;
+		// Start server
+		if (trimmed == "server")
+		{
+			_servers.push_back(ServerConfig());
+			currentServer = &_servers.back();
+			currentServer->port = 80;
+			currentServer->client_max_body_size = 1048576;
+			inServer = true;
+			inLocation = false;
+			currentLoc = NULL;
+			continue;
+		}
 
-        // Início de um bloco de location
-        if (line.find("location") != std::string::npos)
-        {
-            Location loc;
-            std::istringstream iss(trimmed);
-            std::string cmd, path;
-            
-            iss >> cmd >> path; // Captura "location" e "/caminho"
-            loc.path = path;
+		if (!inServer || !currentServer)
+			continue;
 
-            currentServer->locations.push_back(loc);
-            currentLoc = &currentServer->locations.back();
-            inLocation = true;
-            continue;
-        }   
+		// Start location
+		if (trimmed.find("location") == 0)
+		{
+			Location loc;
+            loc.cgi_by_ext.clear();
+            loc.redirect_code = 0;
+            loc.redirect_url = "";
+			loc.cgi = false;
+			loc.autoindex = false;
 
-        // Fim de um bloco (server ou location)
-        if (trimmed == "}") 
-        {
-            inLocation = false;
-            currentLoc = NULL;
-            continue;
-        }   
+			std::istringstream iss(trimmed);
+			std::string cmd, path;
+			iss >> cmd >> path;
+			loc.path = path;
 
-        // Extração de Key-Value (ex: root /var/www)
-        std::istringstream iss(trimmed);
-        std::string key, value;
-        iss >> key;
-        std::getline(iss, value);
-        value = trim(value);    
+			currentServer->locations.push_back(loc);
+			currentLoc = &currentServer->locations.back();
+			inLocation = true;
+			continue;
+		}
 
-        // Lógica de atribuição baseada no contexto (Server vs Location)
-        if (inLocation && currentLoc) 
-        {
-            if (key == "root")
+		// End block
+		if (trimmed == "}")
+		{
+			if (inLocation)
+			{
+				inLocation = false;
+				currentLoc = NULL;
+			}
+			else
+			{
+				// end server
+				inServer = false;
+				currentServer = NULL;
+				currentLoc = NULL;
+			}
+			continue;
+		}
+
+		// Key-Value
+		std::istringstream iss(trimmed);
+		std::string key, value;
+		iss >> key;
+		std::getline(iss, value);
+		value = trim(value);
+
+		if (inLocation && currentLoc)
+		{
+			if (key == "root")
 				currentLoc->root = value;
-            else if (key == "index")    
+			else if (key == "index")
 				currentLoc->index = value;
-            else if (key == "methods")  
+			else if (key == "methods")
 				currentLoc->methods = splitMethods(value);
-            else if (key == "cgi_pass") 
-				currentLoc->cgi_pass = value;
-        }
-        else 
-        {
-            if (key == "listen")        
+			else if (key == "cgi_pass")
+            {
+                // Novo formato: cgi_pass .ext /path/to/handler
+                // Ex: cgi_pass .py /usr/bin/python3
+                // Ex: cgi_pass .bla ./www/cgi-bin/cgi_test
+                std::istringstream cgi(value);
+                std::string ext, pass;
+                cgi >> ext >> pass;
+
+                if (!ext.empty() && ext[0] == '.' && !pass.empty())
+                {
+                    currentLoc->cgi_by_ext[ext] = pass;
+                    currentLoc->cgi = true;
+                }
+                else
+                {
+                    // fallback antigo: cgi_pass /usr/bin/python3
+                    currentLoc->cgi_pass = value;
+                    currentLoc->cgi = true;
+                }
+            }
+			else if (key == "upload_dir")
+				currentLoc->upload_dir = value;
+			else if (key == "autoindex")
+				currentLoc->autoindex = (value == "on");
+            else if (key == "redirect" || key == "return")
+            {
+                std::istringstream r(value);
+                int code;
+                std::string url;
+                r >> code >> url;
+                currentLoc->redirect_code = code;
+                currentLoc->redirect_url = url;
+            }
+		}
+		else
+		{
+			if (key == "listen")
 				currentServer->port = toInt(value);
-            else if (key == "host")     
+			else if (key == "host")
 				currentServer->host = value;
-            else if (key == "root")     
+			else if (key == "server_name")
+				currentServer->server_name = value;
+			else if (key == "root")
 				currentServer->root = value;
-            else if (key == "index")    
+			else if (key == "index")
 				currentServer->index = value;
-        }
-    }
+			else if (key == "client_max_body_size")
+				currentServer->client_max_body_size = toInt(value);
+			else if (key == "error_page")
+			{
+				std::istringstream ep(value);
+				int code;
+				std::string path;
+				ep >> code >> path;
+				currentServer->error_pages[code] = path;
+			}
+		}
+	}
+
+	file.close();
 }
+
 
 /**
  * @brief Encontra a localização que melhor corresponde ao URI da requisição.
  * Utiliza o algoritmo de "Longest Prefix Match".
- * * @param server Referência para o servidor atual.
- * @param requestPath O caminho vindo da URL (ex: /images/logo.png).
- * @return Ponteiro para a Location correspondente ou NULL.
  */
-Location* findLocation(ServerConfig& server, std::string requestPath)
+Location* Config::findLocation(ServerConfig& server, std::string requestPath)
 {
-    Location* bestMatch = NULL;
+	Location* bestMatch = NULL;
 
-    for (size_t i = 0; i < server.locations.size(); ++i)
-    {
-        // Verifica se o path da requisição começa com o path configurado na location
-        if (requestPath.find(server.locations[i].path) == 0) 
-        {
-            // Se já temos um match, comparamos o tamanho.
-            // O match mais longo e específico ganha.
-            if (!bestMatch || server.locations[i].path.length() > bestMatch->path.length()) 
-            {
-                bestMatch = &server.locations[i];
-            }
-        }
-    }
-    return bestMatch;
+	for (size_t i = 0; i < server.locations.size(); ++i)
+	{
+		if (requestPath.find(server.locations[i].path) == 0) 
+		{
+			if (!bestMatch || server.locations[i].path.length() > bestMatch->path.length()) 
+			{
+				bestMatch = &server.locations[i];
+			}
+		}
+	}
+	return bestMatch;
 }
 
 /**
  * @brief Getter seguro para um servidor específico.
- * @param index Índice no vetor de servidores.
  */
 const ServerConfig& Config::getServers(int index) const 
 {
-    if (index < 0 || static_cast<size_t>(index) >= _servers.size())
-        throw std::runtime_error("Index de servidor inválido");
-    return _servers[index];
+	if (index < 0 || static_cast<size_t>(index) >= _servers.size())
+		throw std::runtime_error("Index de servidor inválido");
+	return _servers[index];
+}
+
+size_t Config::getServerCount() const
+{
+	return _servers.size();
 }

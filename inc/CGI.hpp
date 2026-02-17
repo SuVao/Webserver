@@ -1,25 +1,36 @@
+#pragma once
 
 #include <string>
 #include "Request.hpp"
-#include <fcntl.h>
-#include <unistd.h>
-#include <stdlib.h>
+#include <sys/types.h>
 
-class CGI 
+class CGI
 {
-	private:
-		std::string _script;
-		std::string _interpreter;
-		int			_pipe_in[2];  // Pai escreve (body), Filho lê (STDIN)
-		int			_pipe_out[2]; // Filho escreve (result), Pai lê (STDOUT)
-		pid_t		_pid;
+private:
+	std::string _script;
+	std::string _interpreter;
+	int         _pipe_in[2];   // parent writes to [1]
+	int         _pipe_out[2];  // parent reads from [0]
+	pid_t       _pid;
 
-	public:
-		CGI(const std::string &script, const std::string &interpreter);
+private:
+	char** buildEnv(const Request& req);
+	void   freeEnv(char** env);
 
-		// Inicia o processo e retorna o par de FDs para o servidor gerir
-		void start(const Request &req);
+public:
+	CGI(const std::string &script, const std::string &interpreter);
+	~CGI();
 
-		int getReadFd() const;
-		int getWriteFd() const; 
+	bool start(const Request &req);
+
+	int  getReadFd() const;    // CGI stdout (parent reads)
+	int  getWriteFd() const;   // CGI stdin  (parent writes)
+
+	void closeReadFd();
+	void closeWriteFd();
+
+	// non-blocking process check (NOT I/O)
+	bool pollExit(int &status);
+
+	pid_t getPid() const;
 };

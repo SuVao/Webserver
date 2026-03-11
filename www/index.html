@@ -1,79 +1,53 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <title>Webserv</title>
-  <style>
-    body { font-family: Arial, sans-serif; margin: 40px; }
-    h1 { color: #333; }
-    ul { list-style-type: none; padding: 0; }
-    li { margin: 10px 0; }
-    a { color: #0066cc; text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    form { margin-top: 10px; margin-bottom: 30px; padding: 10px; border: 1px solid #ddd; }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-    .hint { margin: 8px 0 0 0; color: #555; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome to Webserv</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        h1 { color: #333; text-align: center; margin-bottom: 30px; }
+        .links { display: flex; flex-direction: column; gap: 15px; }
+        a {
+            display: block;
+            padding: 15px 25px;
+            background: #667eea;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            text-align: center;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        a:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        .info { margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 5px; }
+        .info h3 { margin-top: 0; color: #667eea; }
+    </style>
 </head>
 <body>
-  <h1>Welcome to Webserv!</h1>
-  <p>The server is running correctly.</p>
-
-  <h2>Test Links:</h2>
-  <ul>
-    <li><a href="/uploads">Uploads Directory</a></li>
-    <li><a href="/cgi-bin/test.py">CGI Python Test</a></li>
-    <li><a href="/cgi-bin/env.py">CGI Environment Variables</a></li>
-  </ul>
-
-  <h2>Upload FILE (png/jpg/pdf/etc.)</h2>
-  <form action="/uploads" method="POST" enctype="multipart/form-data">
-    <input id="fileInput" type="file" name="file" required>
-    <button id="uploadBtn" type="submit" disabled>Upload File</button>
-    <p id="fileName" class="hint"></p>
-  </form>
-
-  <h2>Upload TEXT</h2>
-  <form id="textForm" action="/uploads" method="POST" enctype="text/plain">
-    <textarea id="textArea" name="content" rows="4" cols="50" required
-      placeholder="Write something..."></textarea><br>
-    <button id="textBtn" type="submit" disabled>Submit Text</button>
-    <p id="textHint" class="hint">Text cannot be empty (whitespace-only is blocked).</p>
-  </form>
-
-  <script>
-    // File upload: enable button only if a file is selected
-    const fileInput = document.getElementById('fileInput');
-    const uploadBtn = document.getElementById('uploadBtn');
-    const fileName = document.getElementById('fileName');
-
-    fileInput.addEventListener('change', () => {
-      const hasFile = fileInput.files && fileInput.files.length > 0;
-      uploadBtn.disabled = !hasFile;
-      fileName.textContent = hasFile ? ("Selected: " + fileInput.files[0].name) : "";
-    });
-
-    // Text upload: enable button only if trimmed text is non-empty
-    const textForm = document.getElementById('textForm');
-    const textArea = document.getElementById('textArea');
-    const textBtn = document.getElementById('textBtn');
-
-    function updateTextButton() {
-      const ok = textArea.value.trim().length > 0;
-      textBtn.disabled = !ok;
-    }
-
-    textArea.addEventListener('input', updateTextButton);
-    updateTextButton();
-
-    // Extra safety: block submit if empty/whitespace
-    textForm.addEventListener('submit', (e) => {
-      if (textArea.value.trim().length === 0) {
-        e.preventDefault();
-        updateTextButton();
-        alert("Text is empty. Please write something before submitting.");
-      }
-    });
-  </script>
+    <div class="container">
+        <h1>Welcome to Webserv</h1>
+        <div class="links">
+            <a href="/upload.html">File Upload Test</a>
+            <a href="/directory/">Directory Listing</a>
+            <a href="/uploads/">Uploaded Files</a>
+            <a href="/cgi-bin/test.py">Python CGI Test</a>
+        </div>
+    </div>
 </body>
 </html>

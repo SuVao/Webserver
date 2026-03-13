@@ -5,114 +5,187 @@ Server::Server() : _running(false) {}
 
 Server::Server(const Config& config) : _config(config), _running(false) {}
 
-Server::Server(const Server& other) {
-    *this = other;
+Server::Server(const Server& other) 
+{
+	*this = other;
 }
 
-Server& Server::operator=(const Server& other) {
-    if (this != &other) {
-        _config = other._config;
-        _listenFds = other._listenFds;
-        _clients = other._clients;
-        _pollFds = other._pollFds;
-        _fdToConfig = other._fdToConfig;
-        _running = other._running;
-    }
-    return *this;
+Server& Server::operator=(const Server& other)
+{
+	if (this != &other)
+	{
+		_config = other._config;
+		_listenFds = other._listenFds;
+		_clients = other._clients;
+		_pollFds = other._pollFds;
+		_fdToConfig = other._fdToConfig;
+		_running = other._running;
+	}
+	return *this;
 }
 
-Server::~Server() {
-    stop();
+Server::~Server()
+{
+	stop();
 }
 
-void Server::init(const std::string& configFile) {
-    _config.parse(configFile);
-    setupListeningSockets();
+void Server::init(const std::string& configFile)
+{
+	_config.parse(configFile);
+	setupListeningSockets();
 }
 
-void Server::setupListeningSockets() {
-    const std::vector<ServerConfig>& servers = _config.getServers();
-    std::set<std::pair<std::string, int> > boundAddresses;
-    
-    for (size_t i = 0; i < servers.size(); ++i) {
-        std::pair<std::string, int> address(servers[i].getHost(), servers[i].getPort());
-        
-        if (boundAddresses.find(address) != boundAddresses.end()) {
-            std::cout << "Already bound to " << servers[i].getHost() 
-                      << ":" << servers[i].getPort() << ", skipping" << std::endl;
-            continue;
-        }
-        
-        int fd = createSocket(servers[i].getHost(), servers[i].getPort());
-        if (fd == -1) {
-            throw std::runtime_error("Failed to create socket for " + 
-                servers[i].getHost() + ":" + Utils::intToString(servers[i].getPort()));
-        }
-        
-        _listenFds.push_back(fd);
-        _fdToConfig[fd] = &servers[i];
-        boundAddresses.insert(address);
-        
-        struct pollfd pfd;
-        pfd.fd = fd;
-        pfd.events = POLLIN;
-        pfd.revents = 0;
-        _pollFds.push_back(pfd);
-        
-        std::cout << "Server listening on http://" << servers[i].getHost() 
-                  << ":" << servers[i].getPort() << std::endl;
-    }
-    
-    if (_listenFds.empty()) {
-        throw std::runtime_error("No listening sockets created");
-    }
+void Server::setupListeningSockets()
+{
+	const std::vector<ServerConfig>& servers = _config.getServers();
+	std::set<std::pair<std::string, int> > boundAddresses;
+
+	for (size_t i = 0; i < servers.size(); ++i) {
+		std::pair<std::string, int> address(servers[i].getHost(), servers[i].getPort());
+	
+		if (boundAddresses.find(address) != boundAddresses.end())
+		{
+			std::cout << "Already bound to " << servers[i].getHost() 
+					  << ":" << servers[i].getPort() << ", skipping" << std::endl;
+			continue;
+		}
+	
+		int fd = createSocket(servers[i].getHost(), servers[i].getPort());
+		if (fd == -1)
+		{
+			throw std::runtime_error("Failed to create socket for " + 
+				servers[i].getHost() + ":" + Utils::intToString(servers[i].getPort()));
+		}
+	
+		_listenFds.push_back(fd);
+		_fdToConfig[fd] = &servers[i];
+		boundAddresses.insert(address);
+	
+		struct pollfd pfd;
+		pfd.fd = fd;
+		pfd.events = POLLIN;
+		pfd.revents = 0;
+		_pollFds.push_back(pfd);
+	
+		std::cout << "Server listening on http://" << servers[i].getHost() 
+			  << ":" << servers[i].getPort() << std::endl;
+	}
+
+	if (_listenFds.empty())
+	{
+		throw std::runtime_error("No listening sockets created");
+	}
 }
+/* 
+int Server::createSocket(const std::string& host, int port)
+{
+	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	if (fd == -1)
+	    return -1;
+
+	int opt = 1;
+	if (setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) == -1)
+	{
+	    ::close(fd);
+	    return -1;
+	}
+
+	if (!Utils::setNonBlocking(fd)) {
+	    ::close(fd);
+	    return -1;
+	}
+
+	struct sockaddr_in addr;
+	std::memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons(port);
+
+	if (host == "0.0.0.0" || host.empty())
+		addr.sin_addr.s_addr = INADDR_ANY;
+	else if (host == "localhost" || host == "127.0.0.1") 
+		addr.sin_addr.s_addr = inet_addr("127.0.0.1");
+	else 
+	{
+	    addr.sin_addr.s_addr = inet_addr(host.c_str());
+	    if (addr.sin_addr.s_addr == INADDR_NONE) {
+	        ::close(fd);
+	        return -1;
+	    }
+	}
+
+	if (bind(fd, (struct sockaddr*)&addr, sizeof(addr)) == -1)
+	{
+		::close(fd);
+		return -1;
+	}
+
+	if (listen(fd, SOMAXCONN) == -1)
+	{
+		::close(fd);
+		return -1;
+	}
+
+	return fd;
+} */
 
 int Server::createSocket(const std::string& host, int port) {
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
-    if (fd == -1)
-        return -1;
-    
+    struct addrinfo hints, *res;
+    int fd;
     int opt = 1;
+    std::string portStr = Utils::intToString(port);
+
+    // Configura os critérios de busca para o getaddrinfo
+    std::memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;       // Força IPv4 (de acordo com sockaddr_in)
+    hints.ai_socktype = SOCK_STREAM; // Protocolo TCP 
+    
+    // Se o host estiver vazio ou for 0.0.0.0, usamos AI_PASSIVE para escutar em todas as interfaces
+    if (host.empty() || host == "0.0.0.0")
+        hints.ai_flags = AI_PASSIVE;
+
+    // Resolve o host e a porta 
+    const char* hostPtr = (host.empty() || host == "0.0.0.0") ? NULL : host.c_str();
+    if (getaddrinfo(hostPtr, portStr.c_str(), &hints, &res) != 0) {
+        return -1;
+    }
+
+    // Cria o socket usando os dados retornados pelo getaddrinfo 
+    fd = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
+    if (fd == -1) {
+        freeaddrinfo(res);
+        return -1;
+    }
+
+    // Permite reutilizar o endereço (evita o erro "Address already in use") 
     if (setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) == -1) {
         ::close(fd);
+        freeaddrinfo(res);
         return -1;
     }
-    
+
+    // Define como não-bloqueante ANTES do bind/listen (exigência do projeto) [cite: 114, 152]
     if (!Utils::setNonBlocking(fd)) {
         ::close(fd);
+        freeaddrinfo(res);
         return -1;
     }
-    
-    struct sockaddr_in addr;
-    std::memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(port);
-    
-    if (host == "0.0.0.0" || host.empty()) {
-        addr.sin_addr.s_addr = INADDR_ANY;
-    }
-    else if (host == "localhost" || host == "127.0.0.1") {
-        addr.sin_addr.s_addr = inet_addr("127.0.0.1");
-    }
-    else {
-        addr.sin_addr.s_addr = inet_addr(host.c_str());
-        if (addr.sin_addr.s_addr == INADDR_NONE) {
-            ::close(fd);
-            return -1;
-        }
-    }
-    
-    if (bind(fd, (struct sockaddr*)&addr, sizeof(addr)) == -1) {
+
+    // Vincula o socket ao endereço/porta 
+    if (bind(fd, res->ai_addr, res->ai_addrlen) == -1) {
         ::close(fd);
+        freeaddrinfo(res);
         return -1;
     }
-    
+
+    // Libera a memória alocada pelo getaddrinfo logo após o uso 
+    freeaddrinfo(res);
+
+    // Coloca o socket em modo de escuta 
     if (listen(fd, SOMAXCONN) == -1) {
         ::close(fd);
         return -1;
     }
-    
+
     return fd;
 }
 

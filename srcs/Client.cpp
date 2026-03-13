@@ -269,64 +269,7 @@ bool Client::readData() {
 
     return true;
 }
-/* bool Client::writeData() {
-    while (true) {
-        if (!_responseBuffer.empty()) {
-            size_t remaining = _responseBuffer.size() - _bytesSent;
-            ssize_t bytesWritten = send(_fd, _responseBuffer.c_str() + _bytesSent, remaining, 0);
 
-            if (bytesWritten == 0) {
-                cleanupResponseFile();
-                _state = CLOSED;
-                return false;
-            }
-            if (bytesWritten < 0) {
-                return true;
-            }
-
-            updateActivity();
-            _bytesSent += static_cast<size_t>(bytesWritten);
-
-            if (_bytesSent < _responseBuffer.size())
-                return true;
-
-            _responseBuffer.clear();
-            _bytesSent = 0;
-        }
-
-        if (_responseFileFd != -1 && _responseFileRemaining > 0) {
-            char chunk[65536];
-            size_t toRead = _responseFileRemaining > sizeof(chunk) ? sizeof(chunk) : _responseFileRemaining;
-            ssize_t bytesRead = read(_responseFileFd, chunk, toRead);
-
-            if (bytesRead == 0) {
-                cleanupResponseFile();
-                break;
-            }
-            if (bytesRead < 0) {
-                cleanupResponseFile();
-                _state = CLOSED;
-                return false;
-            }
-
-            _responseFileRemaining -= static_cast<size_t>(bytesRead);
-            _responseBuffer.assign(chunk, bytesRead);
-            _bytesSent = 0;
-            continue;
-        }
-
-        if (_responseFileFd != -1 && _responseFileRemaining == 0)
-            cleanupResponseFile();
-
-        _keepAlive = false;
-        _state = CLOSED;
-        return true;
-    }
-
-    _keepAlive = false;
-    _state = CLOSED;
-    return true;
-} */
 bool Client::writeData() {
     while (true) {
         if (!_responseBuffer.empty()) {
@@ -756,218 +699,108 @@ void Client::handleGet() {
     _response.buildResponse();
 }
 
-/* void Client::handlePost() {
-    const Location* loc = findLocation();
-    std::string contentType = _request.getHeader("Content-Type");
-
-    if (loc && loc->getUploadEnabled() && !loc->getUploadDir().empty()) {
-        std::string uploadDir = loc->getUploadDir();
-
-        if (!Utils::isDirectory(uploadDir)) {
-            _response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
-            return;
-        }
-
-        std::string uploadedFileName;
-
-        if (contentType.find("multipart/form-data") != std::string::npos) {
-            size_t boundaryPos = contentType.find("boundary=");
-            if (boundaryPos == std::string::npos) {
-                _response.buildErrorResponse(HTTP_BAD_REQUEST);
-                return;
-            }
-
-            std::string boundary = "--" + contentType.substr(boundaryPos + 9);
-            size_t endPos = boundary.find_first_of(" \t\r\n;");
-            if (endPos != std::string::npos)
-                boundary = boundary.substr(0, endPos);
-
-            const std::string& body = _request.getBody();
-            size_t pos = 0;
-
-            while ((pos = body.find(boundary, pos)) != std::string::npos) {
-                pos += boundary.length();
-                if (pos + 2 <= body.length() && body.substr(pos, 2) == "--")
-                    break;
-
-                size_t headerEnd = body.find("\r\n\r\n", pos);
-                if (headerEnd == std::string::npos)
-                    continue;
-
-                std::string headers = body.substr(pos, headerEnd - pos);
-
-                size_t filenamePos = headers.find("filename=\"");
-                if (filenamePos == std::string::npos)
-                    continue;
-
-                filenamePos += 10;
-                size_t filenameEnd = headers.find("\"", filenamePos);
-                if (filenameEnd == std::string::npos)
-                    continue;
-
-                std::string filename = headers.substr(filenamePos, filenameEnd - filenamePos);
-                if (filename.empty())
-                    continue;
-
-                size_t lastSlash = filename.rfind('/');
-                if (lastSlash != std::string::npos)
-                    filename = filename.substr(lastSlash + 1);
-                lastSlash = filename.rfind('\\');
-                if (lastSlash != std::string::npos)
-                    filename = filename.substr(lastSlash + 1);
-
-                size_t contentStart = headerEnd + 4;
-                size_t contentEnd = body.find(boundary, contentStart);
-                if (contentEnd == std::string::npos || contentEnd < 2)
-                    continue;
-
-                contentEnd -= 2;
-                std::string fileContent = body.substr(contentStart, contentEnd - contentStart);
-
-                std::string filePath = uploadDir + "/" + filename;
-                if (!Utils::writeFile(filePath, fileContent)) {
-                    _response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
-                    return;
-                }
-                uploadedFileName = filename;
-                break;
-            }
-
-            if (uploadedFileName.empty()) {
-                _response.buildErrorResponse(HTTP_BAD_REQUEST);
-                return;
-            }
-        } else {
-            uploadedFileName = "upload_" + Utils::intToString(static_cast<int>(time(NULL)));
-            std::string filePath = uploadDir + "/" + uploadedFileName;
-
-            if (!Utils::writeFile(filePath, _request.getBody())) {
-                _response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
-                return;
-            }
-        }
-
-        _response.setStatusCode(HTTP_CREATED);
-        _response.setBody("<html><body><h1>Upload Successful</h1></body></html>");
-        _response.setHeader("Content-Type", "text/html");
-        _response.buildResponse();
-        return;
-    }
-
-    _response.buildErrorResponse(HTTP_METHOD_NOT_ALLOWED);
-} */
-
-void Client::handlePost() {
-    const Location* loc = findLocation();
-    std::string contentType = _request.getHeader("Content-Type");
-
-    if (loc && loc->getUploadEnabled() && !loc->getUploadDir().empty()) {
-        std::string uploadDir = loc->getUploadDir();
-
-        if (!Utils::isDirectory(uploadDir)) {
-            _response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
-            return;
-        }
-
-        std::string uploadedFileName;
-
-        if (contentType.find("multipart/form-data") != std::string::npos) {
-            size_t boundaryPos = contentType.find("boundary=");
-            if (boundaryPos == std::string::npos) {
-                _response.buildErrorResponse(HTTP_BAD_REQUEST);
-                return;
-            }
-
-            std::string boundary = "--" + contentType.substr(boundaryPos + 9);
-            size_t endPos = boundary.find_first_of(" \t\r\n;");
-            if (endPos != std::string::npos)
-                boundary = boundary.substr(0, endPos);
-
-            const std::string& body = _request.getBody();
-            size_t pos = 0;
-
-            while ((pos = body.find(boundary, pos)) != std::string::npos) {
-                pos += boundary.length();
-                if (pos + 2 <= body.length() && body.substr(pos, 2) == "--")
-                    break;
-
-                size_t headerEnd = body.find("\r\n\r\n", pos);
-                if (headerEnd == std::string::npos)
-                    continue;
-
-                std::string headers = body.substr(pos, headerEnd - pos);
-
-                size_t filenamePos = headers.find("filename=\"");
-                if (filenamePos == std::string::npos)
-                    continue;
-
-                filenamePos += 10;
-                size_t filenameEnd = headers.find("\"", filenamePos);
-                if (filenameEnd == std::string::npos)
-                    continue;
-
-                std::string filename = headers.substr(filenamePos, filenameEnd - filenamePos);
-                if (filename.empty())
-                    continue;
-
-                size_t lastSlash = filename.rfind('/');
-                if (lastSlash != std::string::npos)
-                    filename = filename.substr(lastSlash + 1);
-                lastSlash = filename.rfind('\\');
-                if (lastSlash != std::string::npos)
-                    filename = filename.substr(lastSlash + 1);
-
-                size_t contentStart = headerEnd + 4;
-                size_t contentEnd = body.find(boundary, contentStart);
-                if (contentEnd == std::string::npos || contentEnd < 2)
-                    continue;
-
-                contentEnd -= 2;
-                std::string fileContent = body.substr(contentStart, contentEnd - contentStart);
-
-                std::string filePath = uploadDir + "/" + filename;
-                if (!Utils::writeFile(filePath, fileContent)) {
-                    _response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
-                    return;
-                }
-                uploadedFileName = filename;
-                break;
-            }
-
-            if (uploadedFileName.empty()) {
-                _response.buildErrorResponse(HTTP_BAD_REQUEST);
-                return;
-            }
-        } else {
-            uploadedFileName = "upload_" + Utils::intToString(static_cast<int>(time(NULL)));
-            std::string filePath = uploadDir + "/" + uploadedFileName;
-
-            if (!Utils::writeFile(filePath, _request.getBody())) {
-                _response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
-                return;
-            }
-        }
-
-        _response.setStatusCode(HTTP_CREATED);
-        _response.setBody("<html><body><h1>Upload Successful</h1></body></html>");
-        _response.setHeader("Content-Type", "text/html");
-        _response.buildResponse();
-        return;
-    }
-
-    std::ostringstream oss;
-    oss << "<!DOCTYPE html><html><head><title>POST OK</title></head><body>"
-        << "<h1>POST Received</h1><p>Size: " << _request.getBody().size() << " bytes</p>"
-        << "</body></html>";
-
-    _response.setStatusCode(HTTP_OK);
-    _response.setBody(oss.str());
-    _response.setHeader("Content-Type", "text/html");
-    _response.buildResponse();
+void Client::handlePost() 
+{
+	const Location* loc = findLocation();
+	std::string contentType = _request.getHeader("Content-Type");	
+	if (loc && loc->getUploadEnabled() && !loc->getUploadDir().empty()) 
+	{
+		std::string uploadDir = loc->getUploadDir();	
+		if (!Utils::isDirectory(uploadDir)) 
+		{
+		    _response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
+		    return;
+		}	
+		std::string uploadedFileName;	
+		if (contentType.find("multipart/form-data") != std::string::npos) 
+		{
+			size_t boundaryPos = contentType.find("boundary=");
+			if (boundaryPos == std::string::npos) 
+			{
+				_response.buildErrorResponse(HTTP_BAD_REQUEST);
+				return;
+			}	
+			std::string boundary = "--" + contentType.substr(boundaryPos + 9);
+			size_t endPos = boundary.find_first_of(" \t\r\n;");
+			if (endPos != std::string::npos)
+				boundary = boundary.substr(0, endPos);	
+			const std::string& body = _request.getBody();
+			size_t pos = 0;	
+			while ((pos = body.find(boundary, pos)) != std::string::npos) 
+			{
+				pos += boundary.length();
+				if (pos + 2 <= body.length() && body.substr(pos, 2) == "--")
+					break;	
+				size_t headerEnd = body.find("\r\n\r\n", pos);
+				if (headerEnd == std::string::npos)
+					continue;	
+				std::string headers = body.substr(pos, headerEnd - pos);	
+				size_t filenamePos = headers.find("filename=\"");
+				if (filenamePos == std::string::npos)
+					continue;	
+				filenamePos += 10;
+				size_t filenameEnd = headers.find("\"", filenamePos);
+				if (filenameEnd == std::string::npos)
+					continue;	
+				std::string filename = headers.substr(filenamePos, filenameEnd - filenamePos);
+				if (filename.empty())
+					continue;	
+				size_t lastSlash = filename.rfind('/');
+				if (lastSlash != std::string::npos)
+					filename = filename.substr(lastSlash + 1);
+				lastSlash = filename.rfind('\\');
+				if (lastSlash != std::string::npos)
+					filename = filename.substr(lastSlash + 1);	
+				size_t contentStart = headerEnd + 4;
+				size_t contentEnd = body.find(boundary, contentStart);
+				if (contentEnd == std::string::npos || contentEnd < 2)
+					continue;	
+				contentEnd -= 2;
+				std::string fileContent = body.substr(contentStart, contentEnd - contentStart);	
+				std::string filePath = uploadDir + "/" + filename;
+				if (!Utils::writeFile(filePath, fileContent)) 
+				{
+					_response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
+					return;
+				}
+				uploadedFileName = filename;
+				break;
+			}	
+			if (uploadedFileName.empty()) 
+			{
+				_response.buildErrorResponse(HTTP_BAD_REQUEST);
+				return;
+			}
+		} 
+		else 
+		{
+			uploadedFileName = "upload_" + Utils::intToString(static_cast<int>(time(NULL)));
+			std::string filePath = uploadDir + "/" + uploadedFileName;	
+			if (!Utils::writeFile(filePath, _request.getBody()))
+			{
+				_response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
+				return;
+			}
+		}	
+		_response.setStatusCode(HTTP_CREATED);
+		_response.setBody("<html><body><h1>Upload Successful</h1></body></html>");
+		_response.setHeader("Content-Type", "text/html");
+		_response.buildResponse();
+		return;
+	}	
+	std::ostringstream oss;
+	oss << "<!DOCTYPE html><html><head><title>POST OK</title></head><body>"
+		<< "<h1>POST Received</h1><p>Size: " << _request.getBody().size() << " bytes</p>"
+		<< "</body></html>";	
+	_response.setStatusCode(HTTP_OK);
+	_response.setBody(oss.str());
+	_response.setHeader("Content-Type", "text/html");
+	_response.buildResponse();
 }
 
 
-void Client::handleDelete() {
+void Client::handleDelete() 
+{
     std::string path = resolvePath(_request.getPath());
     
     if (!Utils::fileExists(path)) {

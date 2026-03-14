@@ -196,7 +196,7 @@ void Server::updatePollFds()
 	for (it = _clients.begin(); it != _clients.end(); ++it) 
 	{
 		int clientFd = it->first;
-		Client& client = it->second		
+		Client& client = it->second;
 		if (client.getState() == CGI_RUNNING && client.getCgi())
 		{
 			int inFd = client.getCgi()->getInputFd();

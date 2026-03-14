@@ -2,25 +2,25 @@
 #include "Utils.hpp"
 
 CGI::CGI()
-    : _request(NULL)
-    , _serverConfig(NULL)
-    , _location(NULL)
-    , _exitStatus(-1)
-    , _pid(-1)
-    , _running(false)
-    , _startTime(0)
-    , _bodyBytesWritten(0)
-    , _inputClosed(false)
-    , _inputBuffer("")
-    , _requestBodyFd(-1)
-    , _outputInFile(false)
-    , _outputFilePath("")
-    , _outputFd(-1)
-    , _outputSize(0) {
-    _pipeFdIn[0] = -1;
-    _pipeFdIn[1] = -1;
-    _pipeFdOut[0] = -1;
-    _pipeFdOut[1] = -1;
+	: _request(NULL)
+	, _serverConfig(NULL)
+	, _location(NULL)
+	, _exitStatus(-1)
+	, _pid(-1)
+	, _running(false)
+	, _startTime(0)
+	, _bodyBytesWritten(0)
+	, _inputClosed(false)
+	, _inputBuffer("")
+	, _requestBodyFd(-1)
+	, _outputInFile(false)
+	, _outputFilePath("")
+	, _outputFd(-1)
+	, _outputSize(0) {
+	_pipeFdIn[0] = -1;
+	_pipeFdIn[1] = -1;
+	_pipeFdOut[0] = -1;
+	_pipeFdOut[1] = -1;
 }
 
 CGI::CGI(const CGI& other)
@@ -87,10 +87,6 @@ void CGI::setScriptPath(const std::string& path)
 {
 	_scriptPath = path;
 }
-
-/* void CGI::setPathInfo(const std::string& pathInfo) {
-    _pathInfo = pathInfo;
-} */
 
 void CGI::setRequest(const Request* request)
 {
@@ -534,7 +530,8 @@ void CGI::closePipes()
 	}
 }
 
-void CGI::kill() {
+void CGI::kill() 
+{
 	if (_pid > 0 && _running)
 	{
 		::kill(_pid, SIGKILL);
@@ -546,7 +543,8 @@ void CGI::kill() {
 
 bool CGI::readOutputNonBlocking(std::string& output) 
 {
-	if (_pipeFdOut[0] == -1) {
+	if (_pipeFdOut[0] == -1) 
+	{
 		output = _output;
 		return !_running;
 	}

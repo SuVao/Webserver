@@ -242,7 +242,7 @@ bool Request::parse()
 			if (_rawData.size() < bytesToRead)
 				bytesToRead = _rawData.size();
 			if (!appendBodyChunk(_rawData.data(), bytesToRead))
-				return true		
+				return true;
 			_rawData.erase(0, bytesToRead);
 			_bodyBytesRead += bytesToRead;
 			

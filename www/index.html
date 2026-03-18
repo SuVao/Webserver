@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome to Webserv</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        h1 { color: #333; text-align: center; margin-bottom: 30px; }
+        .links { display: flex; flex-direction: column; gap: 15px; }
+        a {
+            display: block;
+            padding: 15px 25px;
+            background: #667eea;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            text-align: center;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        a:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        .info { margin-top: 30px; padding: 20px; background: #f8f9fa; border-radius: 5px; }
+        .info h3 { margin-top: 0; color: #667eea; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Welcome to Webserv</h1>
+        <div class="links">
+            <a href="/upload.html">File Upload Test</a>
+            <a href="/directory/">Directory Listing</a>
+            <a href="/uploads/">Uploaded Files</a>
+            <a href="/cgi-bin/test.py">Python CGI Test</a>
+        </div>
+    </div>
+</body>
+</html>

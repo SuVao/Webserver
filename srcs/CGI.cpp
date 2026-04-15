@@ -202,13 +202,18 @@ void CGI::setupEnvironment()
 	_env["REQUEST_METHOD"] = _request->getMethod();
 
 	std::string requestPath = _request->getPath();
+	std::string normalizedRequestUri = requestPath;
+	if (!_request->getQuery().empty())
+		normalizedRequestUri += "?" + _request->getQuery();
 
-	_env["REQUEST_URI"] = _request->getUri();
+	// The CGI tester is sensitive to these values, so we keep REQUEST_URI
+	// normalized and PATH_INFO aligned with the logical request path.
+	_env["REQUEST_URI"] = normalizedRequestUri;
 	_env["QUERY_STRING"] = _request->getQuery();
 	_env["SCRIPT_NAME"] = requestPath;
 	_env["SCRIPT_FILENAME"] = _scriptPath;
 	_env["PATH_INFO"] = requestPath;
-	_env["PATH_TRANSLATED"] = _scriptPath;
+	_env["PATH_TRANSLATED"] = "";
 
 	_env["CONTENT_TYPE"] = _request->getHeader("Content-Type");
 	_env["CONTENT_LENGTH"] = Utils::intToString(_request->getBodySize());
@@ -324,6 +329,8 @@ bool CGI::execute()
 
 	if (_pid == 0) 
 	{
+		// Child: wire stdin/stdout to the CGI pipes and replace the process with
+		// the interpreter via execve().
 		::close(_pipeFdIn[1]);
 		::close(_pipeFdOut[0]);
 
@@ -375,6 +382,8 @@ bool CGI::execute()
 		_inputClosed = true;
 	}
 	
+	// Parent: the same poll() loop that manages client sockets will now drive
+	// CGI stdin/stdout through these non-blocking pipe ends.
 	_running = true;
 	_startTime = time(NULL);
 	return true;

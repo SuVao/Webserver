@@ -92,7 +92,7 @@ void Response::buildResponse()
 	setStatusMessage();
 
 	if (_headers.find("Content-Type") == _headers.end())
-		_headers["Content-Type"] = "text/html";
+		_headers["Content-Type"] = "text/html; charset=UTF-8";
 	_headers["Content-Length"] = Utils::intToString(_body.size());
 	_headers["Date"] = Utils::getCurrentTime();
 	_headers["Server"] = "webserv/1.0";
@@ -129,7 +129,7 @@ void Response::buildErrorResponse(int code)
 			if (Utils::fileExists(fullPath) && Utils::isReadable(fullPath)) 
 			{
 				_body = Utils::readFile(fullPath);
-				_headers["Content-Type"] = "text/html";
+				_headers["Content-Type"] = "text/html; charset=UTF-8";
 				buildResponse();
 				return;
 			}
@@ -156,7 +156,7 @@ void Response::buildDefaultErrorPage()
 		<< "</body>\n</html>\n";
 
 	_body = oss.str();
-	_headers["Content-Type"] = "text/html";
+	_headers["Content-Type"] = "text/html; charset=UTF-8";
 }
 
 void Response::buildRedirectResponse(int code, const std::string& location)
@@ -173,14 +173,14 @@ void Response::buildRedirectResponse(int code, const std::string& location)
 		<< "</body>\n</html>\n";
 
 	_body = oss.str();
-	_headers["Content-Type"] = "text/html";
+	_headers["Content-Type"] = "text/html; charset=UTF-8";
 	buildResponse();
 }
 
 void Response::buildDirectoryListing(const std::string& path, const std::string& uri) 
 {
 	_body = Utils::generateDirectoryListing(path, uri);
-	_headers["Content-Type"] = "text/html";
+	_headers["Content-Type"] = "text/html; charset=UTF-8";
 	_statusCode = HTTP_OK;
 	buildResponse();
 }

@@ -24,9 +24,35 @@ static std::string clientStatusText(int code)
 	}
 }
 
+static bool writeAllToFd(int fd, const char* data, size_t len)
+{
+	size_t totalWritten = 0;
+
+	while (totalWritten < len)
+	{
+		ssize_t written = write(fd, data + totalWritten, len - totalWritten);
+		if (written <= 0)
+			return false;
+		totalWritten += static_cast<size_t>(written);
+	}
+	return true;
+}
+
+static bool shouldExecuteCgi(const Request& request, const Location* loc, const std::string& ext)
+{
+	if (!loc || ext.empty() || !loc->hasCgi(ext))
+		return false;
+	if (request.getMethod() == "POST")
+		return true;
+	if (request.getMethod() == "GET" && loc->getPath() == "/cgi-bin")
+		return true;
+	return false;
+}
+
 
 Client::Client()
 	: _fd(-1)
+	, _listenFd(-1)
 	, _port(0)
 	, _state(READING_REQUEST)
 	, _lastActivity(time(NULL))
@@ -39,8 +65,9 @@ Client::Client()
 	, _responseFileRemaining(0) {
 }
 
-Client::Client(int fd, const std::string& ip, int port)
+Client::Client(int fd, int listenFd, const std::string& ip, int port)
 	: _fd(fd)
+	, _listenFd(listenFd)
 	, _ip(ip)
 	, _port(port)
 	, _state(READING_REQUEST)
@@ -56,6 +83,7 @@ Client::Client(int fd, const std::string& ip, int port)
 
 Client::Client(const Client& other)
 	: _fd(other._fd)
+	, _listenFd(other._listenFd)
 	, _ip(other._ip)
 	, _port(other._port)
 	, _request(other._request)
@@ -83,9 +111,10 @@ Client& Client::operator=(const Client& other)
 			delete _cgi;
 			_cgi = NULL;
 		}	
-		_fd = other._fd;
-		_ip = other._ip;
-		_port = other._port;
+			_fd = other._fd;
+			_listenFd = other._listenFd;
+			_ip = other._ip;
+			_port = other._port;
 		_request = other._request;
 		_response = other._response;
 		_state = other._state;
@@ -113,6 +142,93 @@ Client::~Client()
 	}
 }
 
+bool Client::loadRequestBody(std::string& body) const
+{
+	body.clear();
+	if (!_request.isBodyInFile())
+	{
+		body = _request.getBody();
+		return true;
+	}
+
+	int fd = open(_request.getBodyFilePath().c_str(), O_RDONLY);
+	if (fd == -1)
+		return false;
+
+	char buffer[65536];
+	ssize_t bytesRead = 0;
+	while ((bytesRead = read(fd, buffer, sizeof(buffer))) > 0)
+		body.append(buffer, bytesRead);
+
+	::close(fd);
+	return bytesRead == 0;
+}
+
+bool Client::writeRequestBodyToFile(const std::string& path) const
+{
+	int dstFd = open(path.c_str(), O_CREAT | O_TRUNC | O_WRONLY, 0644);
+	if (dstFd == -1)
+		return false;
+
+	bool success = true;
+	if (_request.isBodyInFile())
+	{
+		int srcFd = open(_request.getBodyFilePath().c_str(), O_RDONLY);
+		if (srcFd == -1)
+			success = false;
+		else
+		{
+			char buffer[65536];
+			ssize_t bytesRead = 0;
+			while ((bytesRead = read(srcFd, buffer, sizeof(buffer))) > 0)
+			{
+				if (!writeAllToFd(dstFd, buffer, static_cast<size_t>(bytesRead)))
+				{
+					success = false;
+					break;
+				}
+			}
+			if (bytesRead < 0)
+				success = false;
+			::close(srcFd);
+		}
+	}
+	else
+		success = writeAllToFd(dstFd, _request.getBody().c_str(), _request.getBody().size());
+
+	::close(dstFd);
+	if (!success)
+		Utils::deleteFile(path);
+	return success;
+}
+
+bool Client::serveStaticFile(const std::string& path)
+{
+	if (!Utils::isReadable(path))
+	{
+		_response.buildErrorResponse(HTTP_FORBIDDEN);
+		return false;
+	}
+
+	_response.setStatusCode(HTTP_OK);
+	_response.setBody(Utils::readFile(path));
+	_response.setHeader("Content-Type", MimeTypes::getMimeTypeForFile(path));
+	_response.buildResponse();
+	return true;
+}
+
+bool Client::tryHandleCgiFile(const std::string& path)
+{
+	const Location* loc = findLocation();
+	std::string ext = Utils::getFileExtension(path);
+
+	if (!shouldExecuteCgi(_request, loc, ext))
+		return false;
+
+	handleCgi(loc->getCgiPath(ext), path);
+	return true;
+}
+
 void Client::handlePut() 
 {
 	const Location* loc = findLocation();	
@@ -135,40 +251,15 @@ void Client::handlePut()
 		filename = "put_" + Utils::intToString(static_cast<int>(time(NULL)));	
 	std::string filePath = uploadDir + "/" + filename;
 	bool existed = Utils::fileExists(filePath);	
-	if (_request.isBodyInFile()) 
+	if (!writeRequestBodyToFile(filePath)) 
 	{
-		std::ifstream src(_request.getBodyFilePath().c_str(), std::ios::in | std::ios::binary);
-		std::ofstream dst(filePath.c_str(), std::ios::out | std::ios::binary | std::ios::trunc);	
-		if (!src.is_open() || !dst.is_open()) 
-		{
-			_response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
-			return;
-		}	
-		char buffer[65536];
-		while (src.good())
-		{
-			src.read(buffer, sizeof(buffer));
-			std::streamsize count = src.gcount();
-			if (count > 0)
-				dst.write(buffer, count);
-		}	
-		if (!dst.good())
-		{
-			_response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
-			return;
-		}
-	} 
-	else
-	{
-		if (!Utils::writeFile(filePath, _request.getBody())) 
-		{
-			_response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
-			return;
-		}
-	}	
+		_response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
+		return;
+	}
+
 	_response.setStatusCode(existed ? HTTP_OK : HTTP_CREATED);
 	_response.setBody("<html><body><h1>PUT OK</h1></body></html>");
-	_response.setHeader("Content-Type", "text/html");
+	_response.setHeader("Content-Type", "text/html; charset=UTF-8");
 	_response.buildResponse();
 }
 
@@ -197,6 +288,8 @@ bool Client::readData()
 	}
 
 	char buffer[BUFFER_SIZE];
+	// One non-blocking socket read per call; the poll() loop decides when we
+	// come back for more bytes.
 	ssize_t bytesRead = recv(_fd, buffer, sizeof(buffer), 0);
 
 	if (bytesRead == 0)
@@ -226,12 +319,11 @@ bool Client::readData()
 			return true;
 		}
 
-		if (_request.isComplete()) 
-		{
-			_state = PROCESSING;
-			processRequest();
-			return true;
-		}
+			if (_request.isComplete()) 
+			{
+				_state = PROCESSING;
+				return true;
+			}
 	}
 
 	return true;
@@ -244,6 +336,7 @@ bool Client::writeData()
 		if (!_responseBuffer.empty())
 		{
 			size_t remaining = _responseBuffer.size() - _bytesSent;
+			// One non-blocking socket write attempt for the buffered response.
 			ssize_t bytesWritten = send(_fd, _responseBuffer.c_str() + _bytesSent, remaining, 0);	
 			if (bytesWritten == 0) 
 			{
@@ -422,6 +515,11 @@ int Client::getFd() const
 	return _fd;
 }
 
+int Client::getListenFd() const
+{
+	return _listenFd;
+}
+
 ClientState Client::getState() const 
 {
 	return _state;
@@ -498,10 +596,14 @@ const Location* Client::findLocation()
 
 std::string Client::resolvePath(const std::string& uri) 
 {
-	std::string root = "www";
+	std::string serverRoot = "www";
+	std::string root = serverRoot;
 	const Location* loc = findLocation();	
 	if (_serverConfig)
-		root = _serverConfig->getRoot();
+	{
+		serverRoot = _serverConfig->getRoot();
+		root = serverRoot;
+	}
 	std::string requestPath = uri;	
 	if (loc) 
 	{
@@ -510,7 +612,7 @@ std::string Client::resolvePath(const std::string& uri)
 		{
 			root = locRoot;
 			std::string locPath = loc->getPath(); 
-			if (requestPath.find(locPath) == 0) 
+			if (locRoot != serverRoot && requestPath.find(locPath) == 0) 
 				requestPath = requestPath.substr(locPath.length());
 		}
 	}	
@@ -556,7 +658,10 @@ void Client::processRequest()
 	}	
 	std::string path = resolvePath(_request.getPath());
 	std::string ext = Utils::getFileExtension(path);	
-	if (_request.getMethod() == "POST" && loc && !ext.empty() && loc->hasCgi(ext)) 
+	// CGI dispatch is route and method driven:
+	// - POST on configured CGI extensions
+	// - GET only for the dedicated /cgi-bin route
+	if (shouldExecuteCgi(_request, loc, ext))
 	{
 		std::string cgiPath = loc->getCgiPath(ext);	
 		handleCgi(cgiPath, path);
@@ -572,6 +677,9 @@ void Client::processRequest()
 		handleDelete();
 	else
 		_response.buildErrorResponse(HTTP_METHOD_NOT_ALLOWED);
+
+	if (_state == CGI_RUNNING || _state == WRITING_RESPONSE)
+		return;
 	_state = WRITING_RESPONSE;
 	_responseBuffer = _response.getRawResponse();
 }
@@ -607,12 +715,9 @@ void Client::handleGet()
 	
 		if (Utils::fileExists(indexPath) && !Utils::isDirectory(indexPath)) 
 		{
-			std::string content = Utils::readFile(indexPath);
-			std::string mimeType = MimeTypes::getMimeTypeForFile(indexPath);
-			_response.setStatusCode(HTTP_OK);
-			_response.setBody(content);
-			_response.setHeader("Content-Type", mimeType);
-			_response.buildResponse();
+			if (tryHandleCgiFile(indexPath))
+				return;
+			serveStaticFile(indexPath);
 			return;
 		}
 		bool autoindex = false;
@@ -626,7 +731,7 @@ void Client::handleGet()
 			{
 				_response.setStatusCode(HTTP_OK);
 				_response.setBody(listing);
-				_response.setHeader("Content-Type", "text/html");
+				_response.setHeader("Content-Type", "text/html; charset=UTF-8");
 				_response.buildResponse();
 				return;
 			}
@@ -635,25 +740,16 @@ void Client::handleGet()
 		return;
 	}
 
-	if (!Utils::isReadable(path)) 
-	{
-		_response.buildErrorResponse(HTTP_FORBIDDEN);
+	if (tryHandleCgiFile(path))
 		return;
-	}
-
-	std::string content = Utils::readFile(path);
-	std::string mimeType = MimeTypes::getMimeTypeForFile(path);
-
-	_response.setStatusCode(HTTP_OK);
-	_response.setBody(content);
-	_response.setHeader("Content-Type", mimeType);
-	_response.buildResponse();
+	serveStaticFile(path);
 }
 
 void Client::handlePost() 
 {
 	const Location* loc = findLocation();
 	std::string contentType = _request.getHeader("Content-Type");	
+	std::string requestBody;
 	if (loc && loc->getUploadEnabled() && !loc->getUploadDir().empty()) 
 	{
 		std::string uploadDir = loc->getUploadDir();	
@@ -662,6 +758,11 @@ void Client::handlePost()
 		    _response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
 		    return;
 		}	
+		if (!loadRequestBody(requestBody))
+		{
+			_response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
+			return;
+		}
 		std::string uploadedFileName;	
 		if (contentType.find("multipart/form-data") != std::string::npos) 
 		{
@@ -675,7 +776,7 @@ void Client::handlePost()
 			size_t endPos = boundary.find_first_of(" \t\r\n;");
 			if (endPos != std::string::npos)
 				boundary = boundary.substr(0, endPos);	
-			const std::string& body = _request.getBody();
+			const std::string& body = requestBody;
 			size_t pos = 0;	
 			while ((pos = body.find(boundary, pos)) != std::string::npos) 
 			{
@@ -727,7 +828,7 @@ void Client::handlePost()
 		{
 			uploadedFileName = "upload_" + Utils::intToString(static_cast<int>(time(NULL)));
 			std::string filePath = uploadDir + "/" + uploadedFileName;	
-			if (!Utils::writeFile(filePath, _request.getBody()))
+			if (!writeRequestBodyToFile(filePath))
 			{
 				_response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
 				return;
@@ -735,17 +836,17 @@ void Client::handlePost()
 		}	
 		_response.setStatusCode(HTTP_CREATED);
 		_response.setBody("<html><body><h1>Upload Successful</h1></body></html>");
-		_response.setHeader("Content-Type", "text/html");
+		_response.setHeader("Content-Type", "text/html; charset=UTF-8");
 		_response.buildResponse();
 		return;
 	}	
 	std::ostringstream oss;
 	oss << "<!DOCTYPE html><html><head><title>POST OK</title></head><body>"
-		<< "<h1>POST Received</h1><p>Size: " << _request.getBody().size() << " bytes</p>"
+		<< "<h1>POST Received</h1><p>Size: " << _request.getBodySize() << " bytes</p>"
 		<< "</body></html>";	
 	_response.setStatusCode(HTTP_OK);
 	_response.setBody(oss.str());
-	_response.setHeader("Content-Type", "text/html");
+	_response.setHeader("Content-Type", "text/html; charset=UTF-8");
 	_response.buildResponse();
 }
 
@@ -778,12 +879,31 @@ void Client::handleDelete()
 
 	_response.setStatusCode(HTTP_OK);
 	_response.setBody(oss.str());
-	_response.setHeader("Content-Type", "text/html");
+	_response.setHeader("Content-Type", "text/html; charset=UTF-8");
 	_response.buildResponse();
 }
 
 void Client::handleCgi(const std::string& cgiPath, const std::string& scriptPath) 
 {
+	if (_request.getMethod() == "GET")
+	{
+		if (!Utils::fileExists(scriptPath) || Utils::isDirectory(scriptPath))
+		{
+			_response.buildErrorResponse(HTTP_NOT_FOUND);
+			_state = WRITING_RESPONSE;
+			_responseBuffer = _response.getRawResponse();
+			return;
+		}
+
+		if (!Utils::isReadable(scriptPath))
+		{
+			_response.buildErrorResponse(HTTP_FORBIDDEN);
+			_state = WRITING_RESPONSE;
+			_responseBuffer = _response.getRawResponse();
+			return;
+		}
+	}
+
 	if (!Utils::fileExists(cgiPath)) 
 	{
 		_response.buildErrorResponse(HTTP_INTERNAL_SERVER_ERROR);
@@ -894,14 +1014,14 @@ void Client::processCgiRead()
 					}
 				}	
 				if (!hasContentType)
-					_response.setHeader("Content-Type", "text/html");	
+					_response.setHeader("Content-Type", "text/html; charset=UTF-8");	
 				_response.setStatusCode(statusCode);
 				_response.setBody(bodyPart);
 			}
 			else 
 			{
 				_response.setStatusCode(HTTP_OK);
-				_response.setHeader("Content-Type", "text/html");
+				_response.setHeader("Content-Type", "text/html; charset=UTF-8");
 				_response.setBody(output);
 			}	
 			_response.setHeader("Connection", "close");

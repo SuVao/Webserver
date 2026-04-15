@@ -2,6 +2,26 @@
 
 namespace Utils {
 
+static std::string htmlEscape(const std::string& str)
+{
+	std::string result;
+
+	for (size_t i = 0; i < str.length(); ++i)
+	{
+		if (str[i] == '&')
+			result += "&amp;";
+		else if (str[i] == '<')
+			result += "&lt;";
+		else if (str[i] == '>')
+			result += "&gt;";
+		else if (str[i] == '"')
+			result += "&quot;";
+		else
+			result += str[i];
+	}
+	return result;
+}
+
 std::string trim(const std::string& str)
 {
 	size_t first = str.find_first_not_of(" \t\r\n");
@@ -176,7 +196,12 @@ std::string urlEncode(const std::string& str)
 		if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~')
 			oss << c;
 		else 
-			oss << '%' << std::hex << std::uppercase << (int)c;
+		{
+			oss << '%';
+			if (c < 16)
+				oss << '0';
+			oss << std::hex << std::uppercase << static_cast<int>(c) << std::dec;
+		}
 	}
 	return oss.str();
 }
@@ -197,14 +222,15 @@ std::string generateDirectoryListing(const std::string& path, const std::string&
 
 	std::ostringstream oss;
 	oss << "<!DOCTYPE html>\n<html>\n<head>\n";
-	oss << "<title>Index of " << uri << "</title>\n";
+	oss << "<meta charset=\"UTF-8\">\n";
+	oss << "<title>Index of " << htmlEscape(uri) << "</title>\n";
 	oss << "<style>body{font-family:monospace;padding:20px;}"
 		<< "a{color:#0066cc;text-decoration:none;}"
 		<< "a:hover{text-decoration:underline;}"
 		<< "table{border-collapse:collapse;}"
 		<< "th,td{padding:8px 16px;text-align:left;}</style>\n";
 	oss << "</head>\n<body>\n";
-	oss << "<h1>Index of " << uri << "</h1>\n";
+	oss << "<h1>Index of " << htmlEscape(uri) << "</h1>\n";
 	oss << "<hr>\n<table>\n";
 	oss << "<tr><th>Name</th><th>Size</th><th>Last Modified</th></tr>\n";
 
@@ -226,12 +252,13 @@ std::string generateDirectoryListing(const std::string& path, const std::string&
 
 		bool isDir = S_ISDIR(st.st_mode);
 		std::string displayName = name + (isDir ? "/" : "");
-		std::string href = name + (isDir ? "/" : "");
+		std::string href = urlEncode(name) + (isDir ? "/" : "");
 
 		char timeBuf[64];
 		strftime(timeBuf, sizeof(timeBuf), "%Y-%m-%d %H:%M:%S", localtime(&st.st_mtime));
 
-		oss << "<tr><td><a href=\"" << href << "\">" << displayName << "</a></td>";
+		oss << "<tr><td><a href=\"" << href << "\">"
+			<< htmlEscape(displayName) << "</a></td>";
 		if (isDir)
 			oss << "<td>-</td>";
 		else

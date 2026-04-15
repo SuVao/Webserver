@@ -18,6 +18,7 @@ enum ClientState {
 class Client {
 private:
     int                         _fd;
+    int                         _listenFd;
     std::string                 _ip;
     int                         _port;
     Request                     _request;
@@ -35,8 +36,11 @@ private:
 
     void    cleanupResponseFile();
     bool    prepareCgiFileResponse();
+    bool    loadRequestBody(std::string& body) const;
+    bool    writeRequestBodyToFile(const std::string& path) const;
+    bool    serveStaticFile(const std::string& path);
+    bool    tryHandleCgiFile(const std::string& path);
 
-    void processRequest();
     void handleGet();
     void handlePost();
     void handleDelete();
@@ -46,13 +50,14 @@ private:
 
 public:
     Client();
-    Client(int fd, const std::string& ip, int port);
+    Client(int fd, int listenFd, const std::string& ip, int port);
     Client(const Client& other);
     Client& operator=(const Client& other);
     ~Client();
 
     bool readData();
     bool writeData();
+    void processRequest();
     void processCgiRead();
     void handleCgiTimeout();
     void setServerConfig(const ServerConfig* config);
@@ -60,6 +65,7 @@ public:
     bool isTimedOut(int timeout) const;
 
     int getFd() const;
+    int getListenFd() const;
     ClientState getState() const;
     Request& getRequest();
     Response& getResponse();

@@ -138,6 +138,9 @@ void Server::run()
 {
 	_running = true;
 
+	// The whole server is driven by a single poll() loop.
+	// Each iteration rebuilds the fd set, waits for readiness, then dispatches
+	// accept/read/write work without blocking on socket I/O.
 	while (_running && g_running) 
 	{
 		updatePollFds();
@@ -199,6 +202,8 @@ void Server::updatePollFds()
 		Client& client = it->second;
 		if (client.getState() == CGI_RUNNING && client.getCgi())
 		{
+			// CGI uses the same poll() loop: POLLOUT for the CGI stdin pipe and
+			// POLLIN for the CGI stdout pipe.
 			int inFd = client.getCgi()->getInputFd();
 			if (inFd != -1 && !client.getCgi()->isInputClosed()) 
 			{
@@ -222,6 +227,7 @@ void Server::updatePollFds()
 		}
 		else if (client.getState() == READING_REQUEST) 
 		{
+			// A normal client socket is either waiting for request bytes...
 			struct pollfd pfd;
 			pfd.fd = clientFd;
 			pfd.events = POLLIN;
@@ -230,6 +236,7 @@ void Server::updatePollFds()
 		}
 		else if (client.getState() == WRITING_RESPONSE) 
 		{
+			// ...or waiting until the socket can accept more response bytes.
 			struct pollfd pfd;
 			pfd.fd = clientFd;
 			pfd.events = POLLOUT;
@@ -324,9 +331,9 @@ void Server::acceptConnection(int listenFd)
 		}	
 		std::string clientIp = inet_ntoa(clientAddr.sin_addr);
 		int clientPort = ntohs(clientAddr.sin_port);	
-		Client client(clientFd, clientIp, clientPort);
-		client.setServerConfig(_fdToConfig[listenFd]);
-		_clients[clientFd] = client;
+			Client client(clientFd, listenFd, clientIp, clientPort);
+			client.setServerConfig(_fdToConfig[listenFd]);
+			_clients[clientFd] = client;
 	}
 }
 
@@ -343,14 +350,26 @@ void Server::handleClient(int fd, short events)
 	}	
 	if (client.getState() == READING_REQUEST && (events & POLLIN)) 
 	{
+		// Exactly one recv() path per ready client socket and poll wakeup.
 		if (!client.readData()) 
 		{
 			removeClient(fd);
 			return;
 		}
 	}	
+	if (client.getState() == PROCESSING)
+	{
+		// Once the full request is parsed we can use Host to pick the matching
+		// virtual server for this listening socket before routing the request.
+		const ServerConfig* requestServer = findServerForRequest(client.getListenFd(),
+			client.getRequest().getHeader("Host"));
+		if (requestServer != NULL)
+			client.setServerConfig(requestServer);
+		client.processRequest();
+	}
 	if (client.getState() == WRITING_RESPONSE && (events & POLLOUT))
 	{
+		// Exactly one send() path per ready client socket and poll wakeup.
 		if (!client.writeData()) 
 		{
 			removeClient(fd);

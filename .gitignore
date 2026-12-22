@@ -1,3 +1,35 @@
+# Compiled object files and libraries
+*.o
+*.a
+*.so
+
+# Executables and binaries
+webserv
+cgi_tester
+tester
+ubuntu_tester
+ubuntu_cgi_tester
+
+# Build directories
+build/
+objs/
+obj/
+bin/
+
+# Subject and test PDFs
+en.subject.pdf
+
+# IDE and editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+
+# Node (legacy)
 .json
 .mjs
 node_modules/
